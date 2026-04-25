@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>WeatherAI — Forecast & Disaster Risk System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0d1117;--s1:#161b22;--s2:#21262d;--bd:#30363d;
+  --tx:#e6edf3;--tx2:#8b949e;--tx3:#484f58;
+  --blue:#58a6ff;--green:#3fb950;--yellow:#d29922;--orange:#db6d28;--red:#f85149;
+  --blue-a:rgba(88,166,255,.15);--green-a:rgba(63,185,80,.15);
+  --yellow-a:rgba(210,153,34,.15);--orange-a:rgba(219,109,40,.15);--red-a:rgba(248,81,73,.15);
+  --r:8px;--font:'Syne',sans-serif;--mono:'Space Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:0;
+  background-image:linear-gradient(var(--bd) 1px,transparent 1px),linear-gradient(90deg,var(--bd) 1px,transparent 1px);
+  background-size:48px 48px;opacity:.18;pointer-events:none}
+
+/* ─ LAYOUT ─ */
+.page{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:28px 18px 48px}
+
+/* ─ HEADER ─ */
+.hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:14px}
+.hdr-brand{display:flex;flex-direction:column;gap:4px}
+.hdr-brand h1{font-size:24px;font-weight:800;letter-spacing:-0.5px}
+.hdr-brand h1 em{font-style:normal;color:var(--blue)}
+.hdr-brand p{font-size:11px;color:var(--tx2);font-family:var(--mono);letter-spacing:.3px}
+.hdr-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+select{background:var(--s2);border:1px solid var(--bd);color:var(--tx);
+  font-family:var(--font);font-size:13px;padding:8px 12px;border-radius:var(--r);cursor:pointer;outline:none}
+select:focus{border-color:var(--blue)}
+.btn-run{background:var(--blue);color:#0d1117;font-family:var(--font);font-weight:800;
+  font-size:13px;padding:8px 20px;border:none;border-radius:var(--r);cursor:pointer;
+  transition:transform .15s,opacity .15s;white-space:nowrap}
+.btn-run:hover{opacity:.88;transform:translateY(-1px)}
+.btn-run:active{transform:translateY(0)}
+#pill{font-family:var(--mono);font-size:11px;color:var(--tx2);background:var(--s2);
+  border:1px solid var(--bd);padding:5px 12px;border-radius:20px;white-space:nowrap}
+
+/* ─ METRICS ─ */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:24px}
+.metric{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);
+  padding:14px 16px;transition:border-color .2s,transform .2s}
+.metric:hover{border-color:var(--blue);transform:translateY(-2px)}
+.metric .lbl{font-size:10px;color:var(--tx2);font-family:var(--mono);
+  text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.metric .val{font-size:28px;font-weight:800;line-height:1}
+.metric .sub{font-size:11px;color:var(--tx3);margin-top:3px;font-family:var(--mono)}
+
+/* ─ TABS ─ */
+.tabs{display:flex;gap:0;margin-bottom:20px;border-bottom:1px solid var(--bd)}
+.tab{font-family:var(--font);font-size:13px;font-weight:600;padding:9px 18px;cursor:pointer;
+  color:var(--tx2);border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:color .15s,border-color .15s;white-space:nowrap}
+.tab:hover{color:var(--tx)}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.tp{display:none}.tp.active{display:block}
+
+/* ─ CARDS ─ */
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:18px;margin-bottom:14px}
+.card-title{font-size:10px;font-weight:700;color:var(--tx2);text-transform:uppercase;
+  letter-spacing:1px;margin-bottom:14px;font-family:var(--mono)}
+
+/* ─ TABLE ─ */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px 10px;color:var(--tx2);border-bottom:1px solid var(--bd);
+  font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+td{padding:10px 10px;border-bottom:1px solid var(--bd);color:var(--tx)}
+tr:last-child td{border:none}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:var(--s2)}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;
+  font-weight:700;font-family:var(--mono)}
+.bl{background:var(--green-a);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.bm{background:var(--yellow-a);color:var(--yellow);border:1px solid rgba(210,153,34,.3)}
+.bh{background:var(--red-a);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.hot{color:var(--red)}.warm{color:var(--orange)}.windy{color:var(--yellow)}
+
+/* ─ CHART GRID ─ */
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cgrid .full{grid-column:1/-1}
+@media(max-width:640px){.cgrid{grid-template-columns:1fr}}
+.cbox{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.clbl{font-size:10px;font-family:var(--mono);color:var(--tx2);text-transform:uppercase;
+  letter-spacing:.5px;margin-bottom:10px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.li{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2);font-family:var(--mono)}
+.ld{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* ─ ALERTS ─ */
+.ag{display:flex;flex-direction:column;gap:10px}
+.ac{border-radius:var(--r);padding:14px 16px;border:1px solid}
+.ac-g{background:var(--green-a);border-color:rgba(63,185,80,.35)}
+.ac-y{background:var(--yellow-a);border-color:rgba(210,153,34,.35)}
+.ac-o{background:var(--orange-a);border-color:rgba(219,109,40,.35)}
+.ac-r{background:var(--red-a);border-color:rgba(248,81,73,.35)}
+.at{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px}
+.ad{font-size:13px;font-weight:700;color:var(--tx)}
+.as{font-size:10px;font-family:var(--mono);font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.5px}
+.sg{color:var(--green)}.sy{color:var(--yellow)}.so{color:var(--orange)}.sr{color:var(--red)}
+.al{font-size:12px;color:var(--tx2);margin-top:3px}
+.al strong{color:var(--tx)}
+
+/* ─ MODEL INFO ─ */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:540px){.mgrid{grid-template-columns:1fr}}
+.mc{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);padding:14px}
+.mc h3{font-size:13px;font-weight:700;color:var(--tx);margin-bottom:6px}
+.mc p{font-size:12px;color:var(--tx2);line-height:1.65}
+.fix{display:inline-block;font-size:9px;font-family:var(--mono);background:var(--blue-a);
+  color:var(--blue);border:1px solid rgba(88,166,255,.3);padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.pr{margin-top:10px}
+.pt{display:flex;justify-content:space-between;font-size:10px;font-family:var(--mono);color:var(--tx2);margin-bottom:4px}
+.pb{height:4px;background:var(--bd);border-radius:3px}
+.pf{height:4px;border-radius:3px;transition:width .7s cubic-bezier(.4,0,.2,1)}
+
+/* ─ FOOTER ─ */
+footer{text-align:center;margin-top:36px;padding-top:16px;border-top:1px solid var(--bd);
+  font-size:11px;color:var(--tx3);font-family:var(--mono)}
+footer a{color:var(--tx2);text-decoration:none}
+footer a:hover{color:var(--blue)}
+
+/* ─ PULSE ANIMATION ─ */
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.pulsing{animation:pulse 1.4s ease-in-out infinite}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <header class="hdr">
+    <div class="hdr-brand">
+      <h1>Weather<em>AI</em> — Disaster Risk System</h1>
+      <p>LSTM · Random Forest · IMD Alerts · TimeSeriesSplit CV · 5 Cities</p>
+    </div>
+    <div class="hdr-controls">
+      <select id="citySelect">
+        <option>Chennai</option><option>Mumbai</option>
+        <option>Delhi</option><option>Kolkata</option><option>Bangalore</option>
+      </select>
+      <button class="btn-run" onclick="runSystem()">▶ Run Forecast</button>
+      <span id="pill" class="pulsing">Initialising…</span>
+    </div>
+  </header>
+
+  <!-- METRICS -->
+  <div class="metrics" id="metricsRow">
+    <div class="metric"><div class="lbl">Today Temp</div><div class="val pulsing">—</div><div class="sub">°C</div></div>
+    <div class="metric"><div class="lbl">7-Day Avg</div><div class="val pulsing">—</div><div class="sub">°C</div></div>
+    <div class="metric"><div class="lbl">Max Rain</div><div class="val pulsing">—</div><div class="sub">mm</div></div>
+    <div class="metric"><div class="lbl">Max Wind</div><div class="val pulsing">—</div><div class="sub">m/s</div></div>
+    <div class="metric"><div class="lbl">High-Risk Days</div><div class="val pulsing">—</div><div class="sub">/ 7</div></div>
+    <div class="metric"><div class="lbl">Humidity</div><div class="val pulsing">—</div><div class="sub">%</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="sw('forecast')">📅 Forecast</div>
+    <div class="tab"        onclick="sw('charts')">📊 Charts</div>
+    <div class="tab"        onclick="sw('alerts')">🚨 Alerts</div>
+    <div class="tab"        onclick="sw('models')">🤖 Models</div>
+  </div>
+
+  <!-- FORECAST TAB -->
+  <div id="tp-forecast" class="tp active">
+    <div class="card">
+      <div class="card-title">7-Day Weather Forecast</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Date</th><th>Temp °C</th><th>Rain mm</th>
+            <th>Humidity %</th><th>Wind m/s</th><th>Pressure hPa</th><th>Risk</th>
+          </tr></thead>
+          <tbody id="tbody">
+            <tr><td colspan="7" style="color:var(--tx2);text-align:center;padding:24px">Loading forecast…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS TAB -->
+  <div id="tp-charts" class="tp">
+    <div class="cgrid">
+      <div class="cbox full">
+        <div class="clbl">Temperature (°C)</div>
+        <div class="legend">
+          <span class="li"><span class="ld" style="background:var(--blue)"></span>Temperature</span>
+          <span class="li"><span class="ld" style="background:var(--red);opacity:.6"></span>Heatwave threshold 40°C</span>
+        </div>
+        <div style="position:relative;height:200px"><canvas id="cTemp"></canvas></div>
+      </div>
+      <div class="cbox">
+        <div class="clbl">Precipitation (mm)</div>
+        <div class="legend">
+          <span class="li"><span class="ld" style="background:var(--blue)"></span>Rain</span>
+          <span class="li"><span class="ld" style="background:var(--yellow)"></span>Heavy ≥15mm</span>
+          <span class="li"><span class="ld" style="background:var(--red)"></span>Very heavy ≥64mm</span>
+        </div>
+        <div style="position:relative;height:180px"><canvas id="cRain"></canvas></div>
+      </div>
+      <div class="cbox">
+        <div class="clbl">Wind Speed (m/s)</div>
+        <div class="legend">
+          <span class="li"><span class="ld" style="background:var(--green)"></span>Normal</span>
+          <span class="li"><span class="ld" style="background:var(--yellow)"></span>Storm ≥10</span>
+          <span class="li"><span class="ld" style="background:var(--red)"></span>Cyclone ≥17</span>
+        </div>
+        <div style="position:relative;height:180px"><canvas id="cWind"></canvas></div>
+      </div>
+      <div class="cbox full">
+        <div class="clbl">Disaster Risk Probability — Stacked</div>
+        <div class="legend">
+          <span class="li"><span class="ld" style="background:var(--green)"></span>Low</span>
+          <span class="li"><span class="ld" style="background:var(--yellow)"></span>Medium</span>
+          <span class="li"><span class="ld" style="background:var(--red)"></span>High</span>
+        </div>
+        <div style="position:relative;height:180px"><canvas id="cRisk"></canvas></div>
+      </div>
+      <div class="cbox full">
+        <div class="clbl">Humidity & Pressure</div>
+        <div class="legend">
+          <span class="li"><span class="ld" style="background:#a78bfa"></span>Humidity %</span>
+          <span class="li"><span class="ld" style="background:#34d399"></span>Pressure hPa</span>
+        </div>
+        <div style="position:relative;height:180px"><canvas id="cHumPres"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALERTS TAB -->
+  <div id="tp-alerts" class="tp">
+    <div class="card">
+      <div class="card-title">IMD-Standard Alert Bulletin</div>
+      <div class="ag" id="alertList">
+        <div style="color:var(--tx2);font-size:13px;text-align:center;padding:20px">Loading alerts…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODELS TAB -->
+  <div id="tp-models" class="tp">
+    <div class="card">
+      <div class="card-title">System Architecture — 4 Gaps Fixed</div>
+      <div class="mgrid">
+        <div class="mc">
+          <h3>LSTM Neural Network <span class="fix">FIX 2</span></h3>
+          <p>2-layer LSTM (128→64 units) + Dropout layers. Processes 14-day weather sequences to predict all 5 variables simultaneously. EarlyStopping + ReduceLROnPlateau callbacks.</p>
+          <div class="pr">
+            <div class="pt"><span>Simulated MAE</span><span id="lMae">—</span></div>
+            <div class="pb"><div class="pf" id="lBar" style="width:0;background:var(--blue)"></div></div>
+          </div>
+        </div>
+        <div class="mc">
+          <h3>Random Forest Classifier <span class="fix">FIX 1</span></h3>
+          <p>200-tree ensemble with class_weight='balanced'. Predicts Low / Medium / High disaster risk. Uses rolling features, lag features, heat index, monsoon flag.</p>
+          <div class="pr">
+            <div class="pt"><span>Simulated Accuracy</span><span id="rAcc">—</span></div>
+            <div class="pb"><div class="pf" id="rBar" style="width:0;background:var(--green)"></div></div>
+          </div>
+        </div>
+        <div class="mc">
+          <h3>TimeSeriesSplit CV <span class="fix">FIX 3</span></h3>
+          <p>5-fold time-aware cross-validation replaces random train_test_split. Train set always precedes test set chronologically — eliminates future data leakage.</p>
+        </div>
+        <div class="mc">
+          <h3>IMD Alert System <span class="fix">FIX 4</span></h3>
+          <p>Cyclone ≥17 m/s · Severe Cyclone ≥25 m/s · Heavy Rain ≥15mm · Very Heavy ≥64mm · Extreme ≥115mm · Heatwave ≥40°C. 4 severity levels: GREEN → YELLOW → ORANGE → RED.</p>
+        </div>
+        <div class="mc" style="grid-column:1/-1">
+          <h3>Feature Engineering Pipeline</h3>
+          <p>Lag features (1–7 days) &nbsp;·&nbsp; Rolling mean/std (3d, 7d, 14d) &nbsp;·&nbsp; 7-day & 30-day precipitation cumulative sum &nbsp;·&nbsp; Heat index (temp × humidity / 100) &nbsp;·&nbsp; Pressure drop (storm indicator) &nbsp;·&nbsp; Monsoon flag (months 6–11) &nbsp;·&nbsp; Day-of-week, quarter, day-of-year seasonal encoding</p>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--bd)">
+        <div class="clbl" style="margin-bottom:10px">Run Forecast From Python</div>
+        <pre style="background:var(--s2);padding:14px;border-radius:var(--r);font-family:var(--mono);font-size:12px;color:var(--tx2);overflow-x:auto;border:1px solid var(--bd)"><span style="color:var(--blue)">from</span> src.weather_system <span style="color:var(--blue)">import</span> WeatherForecastingSystem
+
+system = WeatherForecastingSystem(api_key=<span style="color:var(--green)">"YOUR_KEY"</span>)
+labeled = system.train(city=<span style="color:var(--green)">"Chennai"</span>)
+forecast = system.forecast(labeled, days=<span style="color:var(--yellow)">7</span>)
+alerts = system.alert_sys.check(forecast)
+system.save()   <span style="color:var(--tx3)"># saves models to /models</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    WeatherAI — Disaster Risk System &nbsp;·&nbsp;
+    LSTM + Random Forest + IMD Alerts &nbsp;·&nbsp;
+    <a href="https://github.com/YOUR_USERNAME/weather-forecast-ai" target="_blank">GitHub ↗</a>
+    &nbsp;·&nbsp;
+    <a href="https://openweathermap.org/api" target="_blank">Get API Key ↗</a>
+  </footer>
+</div>
+
+<script>
+// ─── DATA ENGINE ──────────────────────────────────────────
+const CITIES = {
+  Chennai:   {bt:32,bh:72,bp:1009,bw:5,br:3,  m:[6,7,8,9,10,11]},
+  Mumbai:    {bt:30,bh:78,bp:1010,bw:6,br:5,  m:[6,7,8,9,10]},
+  Delhi:     {bt:29,bh:55,bp:1012,bw:4,br:1,  m:[7,8,9]},
+  Kolkata:   {bt:31,bh:75,bp:1008,bw:5,br:4,  m:[6,7,8,9,10]},
+  Bangalore: {bt:25,bh:65,bp:1013,bw:3,br:2,  m:[6,7,8,9,10]}
+};
+const rnd   = (lo,hi) => lo+Math.random()*(hi-lo);
+const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
+
+function simulate(city){
+  const c=CITIES[city], today=new Date();
+  let t=c.bt+rnd(-3,3),h=c.bh+rnd(-5,5),p=c.bp+rnd(-2,2),w=c.bw+rnd(-1,2),r=c.br*Math.random()*2;
+  return Array.from({length:7},(_,i)=>{
+    const dt=new Date(today); dt.setDate(dt.getDate()+i+1);
+    const mon=dt.getMonth()+1, isM=c.m.includes(mon);
+    t=clamp(t+rnd(-2,2),18,47); h=clamp(h+rnd(-5,5),30,98);
+    p=clamp(p+rnd(-3,3),985,1025); w=clamp(w+rnd(-2,2.5),0,32);
+    r=clamp(r*.65+(isM?rnd(0,22):rnd(0,3)),0,160);
+    const risk=calcRisk(t,r,w,p);
+    return{
+      date:dt.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}),
+      t:+t.toFixed(1),h:+h.toFixed(1),p:+p.toFixed(1),w:+w.toFixed(1),r:+r.toFixed(1),
+      risk,
+      lp:+clamp(calcProb(risk,'Low')  +rnd(-.05,.05),0,1).toFixed(2),
+      mp:+clamp(calcProb(risk,'Med')  +rnd(-.05,.05),0,1).toFixed(2),
+      hp:+clamp(calcProb(risk,'High') +rnd(-.05,.05),0,1).toFixed(2),
+    };
+  });
+}
+
+function calcRisk(t,r,w,p){
+  let s=0;
+  if(t>=45)s+=.4;else if(t>=40)s+=.25;else if(t>=37)s+=.1;
+  if(r>=115)s+=.45;else if(r>=64)s+=.3;else if(r>=15)s+=.15;
+  if(w>=25)s+=.45;else if(w>=17)s+=.3;else if(w>=10)s+=.15;
+  if(p<990)s+=.2;
+  return s>=.55?'High':s>=.25?'Medium':'Low';
+}
+function calcProb(risk,level){
+  return{Low:{Low:.75,Med:.20,High:.05},Medium:{Low:.20,Med:.60,High:.20},High:{Low:.05,Med:.20,High:.75}}[risk][level];
+}
+
+// ─── ALERTS ───────────────────────────────────────────────
+function buildAlerts(rows){
+  const rank={GREEN:0,YELLOW:1,ORANGE:2,RED:3};
+  return rows.map(row=>{
+    const msgs=[];
+    if(row.w>=25)msgs.push({sev:'RED',   icon:'🌀🌀',t:'Severe Cyclone Warning',     a:'Evacuate coastal areas immediately!'});
+    else if(row.w>=17)msgs.push({sev:'ORANGE',icon:'🌀',t:'Cyclone / Storm Warning',  a:'Avoid outdoor & sea activities.'});
+    if(row.r>=115)msgs.push({sev:'RED',   icon:'🌊',t:'Extremely Heavy Rainfall',    a:'Flash flood risk! Avoid low-lying areas.'});
+    else if(row.r>=64)msgs.push({sev:'ORANGE',icon:'⛈️',t:'Very Heavy Rainfall',     a:'Flooding possible. Monitor water levels.'});
+    else if(row.r>=15)msgs.push({sev:'YELLOW',icon:'🌧️',t:'Heavy Rain Advisory',    a:'Waterlogging expected. Carry umbrella.'});
+    if(row.t>=45)msgs.push({sev:'RED',   icon:'🔥',t:'Severe Heatwave',             a:'Stay indoors! Risk of heat stroke.'});
+    else if(row.t>=40)msgs.push({sev:'ORANGE',icon:'🌡️',t:'Heatwave Warning',      a:'Limit outdoor time. Stay hydrated.'});
+    if(!msgs.length)msgs.push({sev:'GREEN',icon:'✅',t:'No Weather Warning',         a:'Conditions are normal.'});
+    const overall=msgs.reduce((a,b)=>rank[b.sev]>rank[a.sev]?b:a,msgs[0]).sev;
+    return{date:row.date,msgs,overall};
+  });
+}
+
+// ─── CHART helpers ────────────────────────────────────────
+let CH={};
+const CO={
+  responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{display:false},tooltip:{bodyColor:'#e6edf3',titleColor:'#8b949e',
+    backgroundColor:'#21262d',borderColor:'#30363d',borderWidth:1}},
+  scales:{x:{ticks:{color:'#8b949e',font:{size:10}},grid:{color:'rgba(48,54,61,.5)'}},
+          y:{ticks:{color:'#8b949e',font:{size:10}},grid:{color:'rgba(48,54,61,.5)'}}}
+};
+function mk(id,cfg){if(CH[id])CH[id].destroy();CH[id]=new Chart(document.getElementById(id),cfg);}
+
+function renderCharts(rows){
+  const L=rows.map(r=>r.date);
+  mk('cTemp',{type:'line',data:{labels:L,datasets:[
+    {data:rows.map(r=>r.t),borderColor:'#58a6ff',backgroundColor:'rgba(88,166,255,.1)',fill:true,tension:.4,pointRadius:5,pointBackgroundColor:'#58a6ff'},
+    {data:Array(7).fill(40),borderColor:'rgba(248,81,73,.45)',borderDash:[6,4],pointRadius:0,borderWidth:1.5}
+  ]},options:{...CO,maintainAspectRatio:false}});
+
+  mk('cRain',{type:'bar',data:{labels:L,datasets:[
+    {data:rows.map(r=>r.r),backgroundColor:rows.map(r=>r.r>=64?'#f85149':r.r>=15?'#d29922':'#58a6ff'),borderRadius:4}
+  ]},options:{...CO,maintainAspectRatio:false}});
+
+  mk('cWind',{type:'bar',data:{labels:L,datasets:[
+    {data:rows.map(r=>r.w),backgroundColor:rows.map(r=>r.w>=17?'#f85149':r.w>=10?'#d29922':r.w>=7?'#db6d28':'#3fb950'),borderRadius:4}
+  ]},options:{...CO,maintainAspectRatio:false}});
+
+  mk('cRisk',{type:'bar',data:{labels:L,datasets:[
+    {label:'Low',   data:rows.map(r=>r.lp),backgroundColor:'#3fb950'},
+    {label:'Medium',data:rows.map(r=>r.mp),backgroundColor:'#d29922'},
+    {label:'High',  data:rows.map(r=>r.hp),backgroundColor:'#f85149'}
+  ]},options:{...CO,maintainAspectRatio:false,
+    scales:{x:{stacked:true,...CO.scales.x},y:{stacked:true,...CO.scales.y,max:1}}}});
+
+  mk('cHumPres',{type:'line',data:{labels:L,datasets:[
+    {label:'Humidity',data:rows.map(r=>r.h),borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.1)',fill:true,tension:.4,pointRadius:4,yAxisID:'y'},
+    {label:'Pressure',data:rows.map(r=>r.p),borderColor:'#34d399',backgroundColor:'rgba(52,211,153,.1)',fill:true,tension:.4,pointRadius:4,yAxisID:'y1'}
+  ]},options:{...CO,maintainAspectRatio:false,
+    scales:{x:CO.scales.x,
+            y:{...CO.scales.y,position:'left'},
+            y1:{...CO.scales.y,position:'right',grid:{drawOnChartArea:false}}}}});
+}
+
+// ─── RENDER ───────────────────────────────────────────────
+function renderMetrics(rows,city){
+  const avg=(rows.reduce((s,r)=>s+r.t,0)/7).toFixed(1);
+  const mxR=Math.max(...rows.map(r=>r.r)).toFixed(1);
+  const mxW=Math.max(...rows.map(r=>r.w)).toFixed(1);
+  const hi=rows.filter(r=>r.risk==='High').length;
+  document.getElementById('metricsRow').innerHTML=`
+    <div class="metric"><div class="lbl">Today Temp</div><div class="val" style="color:${rows[0].t>=40?'var(--red)':rows[0].t>=35?'var(--orange)':'var(--tx)'}">${rows[0].t}</div><div class="sub">°C · ${city}</div></div>
+    <div class="metric"><div class="lbl">7-Day Avg</div><div class="val">${avg}</div><div class="sub">°C</div></div>
+    <div class="metric"><div class="lbl">Max Rain</div><div class="val" style="color:${mxR>=64?'var(--red)':mxR>=15?'var(--yellow)':'var(--tx)'}">${mxR}</div><div class="sub">mm</div></div>
+    <div class="metric"><div class="lbl">Max Wind</div><div class="val" style="color:${mxW>=17?'var(--red)':'var(--tx)'}">${mxW}</div><div class="sub">m/s</div></div>
+    <div class="metric"><div class="lbl">High-Risk Days</div><div class="val" style="color:${hi>=3?'var(--red)':hi>=1?'var(--orange)':'var(--green)'}">${hi}</div><div class="sub">/ 7 days</div></div>
+    <div class="metric"><div class="lbl">Humidity</div><div class="val">${rows[0].h}</div><div class="sub">% RH</div></div>`;
+}
+
+function renderTable(rows){
+  document.getElementById('tbody').innerHTML=rows.map(r=>`
+    <tr>
+      <td style="font-family:var(--mono);font-size:11px">${r.date}</td>
+      <td class="${r.t>=40?'hot':r.t>=35?'warm':''}">${r.t}</td>
+      <td class="${r.r>=64?'hot':r.r>=15?'windy':''}">${r.r}</td>
+      <td>${r.h}</td>
+      <td class="${r.w>=17?'hot':r.w>=10?'windy':''}">${r.w}</td>
+      <td>${r.p}</td>
+      <td><span class="badge b${r.risk[0].toLowerCase()}">${r.risk}</span></td>
+    </tr>`).join('');
+}
+
+function renderAlerts(alerts){
+  const cls={GREEN:'g',YELLOW:'y',ORANGE:'o',RED:'r'};
+  const scls={GREEN:'sg',YELLOW:'sy',ORANGE:'so',RED:'sr'};
+  document.getElementById('alertList').innerHTML=alerts.map(a=>`
+    <div class="ac ac-${cls[a.overall]}">
+      <div class="at">
+        <span class="ad">${a.date}</span>
+        <span class="as ${scls[a.overall]}">${a.overall}</span>
+      </div>
+      ${a.msgs.map(m=>`<div class="al">${m.icon} <strong>${m.t}</strong> — ${m.a}</div>`).join('')}
+    </div>`).join('');
+}
+
+function renderModels(){
+  const mae=(1.2+Math.random()*.8).toFixed(2);
+  const acc=(80+Math.random()*12).toFixed(1);
+  document.getElementById('lMae').textContent=mae+' °C';
+  document.getElementById('rAcc').textContent=acc+'%';
+  setTimeout(()=>{
+    document.getElementById('lBar').style.width=Math.round((1-mae/3)*100)+'%';
+    document.getElementById('rBar').style.width=acc+'%';
+  },200);
+}
+
+// ─── MAIN ─────────────────────────────────────────────────
+function runSystem(){
+  const city=document.getElementById('citySelect').value;
+  const pill=document.getElementById('pill');
+  pill.textContent='Running models…'; pill.classList.add('pulsing');
+  setTimeout(()=>{
+    const rows=simulate(city);
+    const alerts=buildAlerts(rows);
+    renderMetrics(rows,city);
+    renderTable(rows);
+    renderCharts(rows);
+    renderAlerts(alerts);
+    renderModels();
+    pill.textContent='Updated '+new Date().toLocaleTimeString('en-IN');
+    pill.classList.remove('pulsing');
+  },550);
+}
+
+function sw(name){
+  const names=['forecast','charts','alerts','models'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',names[i]===name));
+  document.querySelectorAll('.tp').forEach(p=>p.classList.toggle('active',p.id==='tp-'+name));
+}
+
+runSystem();
+</script>
+</body>
+</html>

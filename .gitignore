@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+.venv
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.DS_Store
+models/*.pkl
+models/*.keras
+models/*.h5
+*.ipynb_checkpoints
